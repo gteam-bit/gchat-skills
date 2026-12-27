@@ -26,9 +26,10 @@
 
 ## Шаговые триггеры
 
-У каждого объекта `data.triggers[]` должны быть `id`, `type` и строковый `label`. Типы: `any_message`, `timeout`, `button_click`, `goto`, `condition`, `condition_else`.
+У каждого объекта `data.triggers[]` должны быть `id`, `type` и строковый `label`. Типы: `any_message`, `operator_message`, `timeout`, `button_click`, `goto`, `condition`, `condition_else`.
 
 - `any_message` — выход ожидания входящего сообщения внутри схемы; без `config`.
+- `operator_message` — выход ожидания сообщения от сотрудника внутри схемы; без `config`. Он срабатывает на исходящее сообщение любого сотрудника, независимо от роли, если источник сообщения — `manual` или `template`, а статус — `sent`, `delivered` или `read`. Сообщения автоматизации (`funnel`) и массовой отправки (`bulk`) не подходят. Это шаговый триггер, а не внешний `trigger_type` автоматизации.
 - `goto` — внутренний переходный выход; обычно без `config`.
 - `button_click` — ожидание клика по кнопке; может содержать `config.buttonText`. Это не то же самое, что кнопка `send_message` с `action.type: "transition"`, у которой есть собственный block port.
 - `timeout` — используй положительный `config.delayValue` и `config.delayUnit` (`seconds`, `minutes`, `hours`, `days`). Поле `config.minutes` — устаревший формат, только для чтения legacy-схем; не создавай его в новых схемах.
@@ -36,6 +37,18 @@
 - `condition_else` — выход, если ни одна условная ветка не сработала.
 
 Для timeout можно задать `delayVariablePath` и `delayTimeWindow`. Путь должен вести к существующей числовой переменной `funnel.*` или `env.*`; если используется динамическая задержка, укажи также `delayUnit`. `delayTimeWindow` использует `HH:mm` и IANA timezone; если `enabled: true`, начало и конец не должны совпадать. Backend не проверяет полноту и положительность статической `delayValue` при сохранении схемы: проверь их сам, иначе runtime может пропустить некорректный timeout.
+
+Чтобы дождаться ответа сотрудника после шага, добавь `operator_message` в `data.triggers[]` этого шага и соедини его выход со следующим шагом. Полный фрагмент с ребром — в [примере ожидания сообщения от сотрудника](examples.md#ожидание-сообщения-от-сотрудника). Минимальный объект триггера:
+
+```json
+{
+  "id": "wait-for-operator",
+  "type": "operator_message",
+  "label": "Message from operator"
+}
+```
+
+Ребро от этого шага должно использовать `sourceHandle: "step-trigger:wait-for-operator"`. Не ставь `operator_message` как внешний `trigger_type`: он возобновляет уже ожидающий run после ответа сотрудника.
 
 Используй `goto`, когда шагу нужен обычный безусловный выход к следующему шагу и у него нет подходящего выхода условия, ожидания или кнопки `transition`. У каждого ребра, исходящего из `step`, должен быть `sourceHandle`, соответствующий реальному выходу. Для `goto` это `step-trigger:<trigger.id>`; `sourceHandle: null` разрешён только для ребра из стартового узла `start`.
 
