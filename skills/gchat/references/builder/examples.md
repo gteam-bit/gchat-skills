@@ -86,6 +86,43 @@ ID примеров локальны. UUID внешних ресурсов по�
 
 Это фрагмент двух связанных шагов, не полная схема: start-узел, соседние кнопки и другие действия здесь опущены. `sourceHandle` должен совпадать с ID блока и `key` кнопки.
 
+## AI-router: обычный `Otherwise` и выход ошибки
+
+`errorFallbackEnabled` включает отдельный выход для ошибки блока. Он не заменяет `__fallback`, который обрабатывает обычный результат без подходящего маршрута:
+
+```json
+{
+  "id": "block-router",
+  "type": "ai_router",
+  "errorFallbackEnabled": true
+}
+```
+
+Укажи разные рёбра для этих выходов, если нужно вести no-route и ошибку в разные шаги:
+
+```json
+[
+  {
+    "id": "edge-router-otherwise",
+    "source": "step-router",
+    "target": "step-other",
+    "sourceHandle": "block-port:ai_router:block-router:__fallback",
+    "targetHandle": null,
+    "type": "step"
+  },
+  {
+    "id": "edge-router-error",
+    "source": "step-router",
+    "target": "step-error",
+    "sourceHandle": "block-port:ai_router:block-router:__error_fallback!",
+    "targetHandle": null,
+    "type": "step"
+  }
+]
+```
+
+Это фрагменты, а не готовая схема: дополни обязательные поля блока и добавь целевые узлы. Если выход ошибки включён, но его ребра нет, запуск завершится после ошибки роутера.
+
 ## Ожидание ответа или таймаут
 
 В референсе один ожидающий шаг имеет два самостоятельных выхода. Разнеси их по разным строкам и привяжи каждое ребро к своему trigger ID:
@@ -123,6 +160,30 @@ ID примеров локальны. UUID внешних ресурсов по�
 ```
 
 Целевые шаги `step-process-reply` и `step-remind` должны быть отдельными узлами схемы; общий следующий этап соединяй с ними только в настоящей точке схождения.
+
+## Ожидание сообщения от сотрудника
+
+Если следующий шаг должен продолжиться после ответа сотрудника, добавь отдельный `operator_message`. Он принимает исходящие сообщения любого сотрудника независимо от роли, если источник — `manual` или `template`, а статус — `sent`, `delivered` или `read`; сообщения с источником `funnel` или `bulk` не запускают эту ветку.
+
+```json
+{
+  "triggers": [
+    { "id": "trigger-operator", "type": "operator_message", "label": "Ответ сотрудника" }
+  ],
+  "edges": [
+    {
+      "id": "edge-operator",
+      "source": "step-wait",
+      "target": "step-after-operator-reply",
+      "sourceHandle": "step-trigger:trigger-operator",
+      "targetHandle": null,
+      "type": "step"
+    }
+  ]
+}
+```
+
+Целевой узел `step-after-operator-reply` должен существовать в схеме. Если тот же шаг также ждёт входящее сообщение или таймаут, оставь для каждого выхода отдельный trigger ID и отдельное ребро.
 
 ## Повторяющиеся проверки и дорожки
 
